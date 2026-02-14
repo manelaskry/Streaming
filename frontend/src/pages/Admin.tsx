@@ -3,9 +3,10 @@ import { BarChart3, Settings, MessageSquare, TrendingUp } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { USER_COMMENTS, type StreamingSite, type UserComment } from "@/lib/index";
+import { mapSiteFromBackend, mapSiteToBackend } from "@/utils/mappers";
 
-// Import API
-import { authAPI, sitesAPI, getToken, setToken, removeToken } from "@/services/api";
+// ✅ SIMPLIFIÉ : Plus besoin de getToken, setToken, removeToken
+import { authAPI, sitesAPI } from "@/services/api";
 
 // Import refactored components
 import { AdminLogin } from "@/components/admin/AdminLogin";
@@ -21,18 +22,19 @@ export default function AdminPanel() {
   const [isLoading, setIsLoading] = useState(true);
   const [isSitesLoading, setIsSitesLoading] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
-  const [sites, setSites] = useState<StreamingSite[]>([]); // ← plus STREAMING_SITES
+  const [sites, setSites] = useState<StreamingSite[]>([]);
   const [comments, setComments] = useState(USER_COMMENTS);
   const [editingSite, setEditingSite] = useState<StreamingSite | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
 
-  // ── Charger les sites depuis l'API ──
+  // ── Charger les sites ──
   const fetchSites = async () => {
     setIsSitesLoading(true);
     try {
       const response = await sitesAPI.getAll();
       if (response.success && response.data) {
-        setSites(response.data);
+        const mappedSites = response.data.map(mapSiteFromBackend);
+        setSites(mappedSites);
       } else {
         toast.error("❌ Impossible de charger les sites");
       }
@@ -44,37 +46,34 @@ export default function AdminPanel() {
     }
   };
 
-  // ── Vérifier l'auth au chargement ──
-  useEffect(() => {
-    const checkAuth = async () => {
-      const token = getToken();
+
+useEffect(() => {
+  const checkAuth = async () => {
+    try {
+      const response = await authAPI.verifyToken();
       
-      if (token) {
-        try {
-          const response = await authAPI.verifyToken(token);
-          
-          if (response.success) {
-            setIsAuthenticated(true);
-            setCurrentUser(response.data?.user);
-            await fetchSites(); // ← charger les sites dès que l'auth est confirmée
-          } else {
-            removeToken();
-            setIsAuthenticated(false);
-          }
-        } catch (error) {
-          console.error('Erreur vérification token:', error);
-          removeToken();
-          setIsAuthenticated(false);
-        }
+      if (response.success && response.data?.user) {
+        setIsAuthenticated(true);
+        setCurrentUser(response.data.user);
+        await fetchSites();
+      } else {
+        setIsAuthenticated(false);
       }
-      
+    } catch (error: any) {
+      // ✅ NE PAS logger l'erreur si c'est juste "non authentifié"
+      if (error?.status !== 401) {
+        console.error('Erreur vérification:', error);
+      }
+      setIsAuthenticated(false);
+    } finally {
       setIsLoading(false);
-    };
+    }
+  };
 
-    checkAuth();
-  }, []);
+  checkAuth();
+}, []);
 
-  // ── Login ──
+  // ✅ SIMPLIFIÉ : Login
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -82,13 +81,14 @@ export default function AdminPanel() {
       const response = await authAPI.login(loginForm.username, loginForm.password);
       
       if (response.success && response.data) {
-        setToken(response.data.token);
-        localStorage.setItem('admin-user', JSON.stringify(response.data.user));
+        // ❌ Plus besoin de setToken !
+        // Le cookie est déjà sauvegardé automatiquement par le navigateur
+        
         setCurrentUser(response.data.user);
         setIsAuthenticated(true);
         toast.success("🔐 Connexion admin réussie !");
         setLoginForm({ username: "", password: "" });
-        await fetchSites(); // ← charger les sites après connexion
+        await fetchSites();
       } else {
         toast.error("❌ " + (response.message || "Identifiants incorrects"));
       }
@@ -98,15 +98,15 @@ export default function AdminPanel() {
     }
   };
 
-  // ── Logout ──
+  // ✅ SIMPLIFIÉ : Logout
   const handleLogout = async () => {
-    const token = getToken();
     try {
-      if (token) await authAPI.logout(token);
+      await authAPI.logout();
+      // Le cookie est supprimé par le backend
     } catch (error) {
       console.error('Erreur déconnexion:', error);
     } finally {
-      removeToken();
+      // Nettoyer l'état local
       setIsAuthenticated(false);
       setCurrentUser(null);
       setSites([]);
@@ -128,23 +128,42 @@ export default function AdminPanel() {
     toast.success("✅ Commentaire approuvé");
   };
 
+
   // ── Sites ──
-  const handleEditSite = (site: StreamingSite) => setEditingSite(site);
+const handleEditSite = (site: StreamingSite) => setEditingSite(site);
 
-  const handleSaveSite = () => {
+const handleSaveSite = async () => {
     if (!editingSite) return;
-    setSites(sites.map(s => s.id === editingSite.id ? editingSite : s));
-    setEditingSite(null);
-    toast.success("💾 Site mis à jour");
+    
+    try {
+      const backendData = mapSiteToBackend(editingSite);
+      const response = await sitesAPI.update(editingSite.id, backendData);
+
+      if (response.success && response.data) {
+        const updatedSite = mapSiteFromBackend(response.data);
+        setSites(sites.map(s => s.id === editingSite.id ? updatedSite : s));
+        setEditingSite(null);
+        toast.success("💾 Site mis à jour avec succès");
+      } else {
+        toast.error("❌ " + (response.message || "Erreur lors de la mise à jour"));
+      }
+    } catch (error) {
+      console.error('Erreur handleSaveSite:', error);
+      toast.error("❌ Erreur de connexion au serveur");
+    }
   };
 
-  const handleSiteCreated = (newSite: StreamingSite) => {
-    setSites((prev) => [...prev, newSite]);
+  // ✅ FONCTION 3 : Site créé
+  const handleSiteCreated = (newSite: any) => {
+    const mappedSite = mapSiteFromBackend(newSite);
+    setSites((prev) => [...prev, mappedSite]);
   };
 
-  const handleDeleteSite = (siteId: string) => {
-    setSites((prev) => prev.filter((s) => s.id !== siteId));
-  };
+const handleDeleteSite = (siteId: string) => {
+  setSites((prev) => prev.filter((s) => s.id.toString() !== siteId));
+};
+
+
 
   // ── Loader ──
   if (isLoading) {

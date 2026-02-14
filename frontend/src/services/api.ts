@@ -1,5 +1,7 @@
 // src/services/api.ts
-const API_URL = 'http://localhost:5000/api';
+
+// ✅ CHANGER CETTE LIGNE
+const API_URL = '/api';  // ← Au lieu de 'http://localhost:5000/api'
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -7,7 +9,6 @@ interface LoginResponse {
   success: boolean;
   message: string;
   data?: {
-    token: string;
     user: {
       id: number;
       username: string;
@@ -22,35 +23,29 @@ interface ApiResponse {
   data?: any;
 }
 
-// ─── Token helpers ────────────────────────────────────────────────────────────
-
-export const getToken = (): string | null =>
-  localStorage.getItem('admin-token');
-
-export const setToken = (token: string): void =>
-  localStorage.setItem('admin-token', token);
-
-export const removeToken = (): void => {
-  localStorage.removeItem('admin-token');
-  localStorage.removeItem('admin-user');
-};
-
 // ─── Helper fetch générique ───────────────────────────────────────────────────
 
 const fetchAPI = async (
   endpoint: string,
   options: RequestInit = {}
 ): Promise<ApiResponse> => {
-  const token = getToken();
-
   const response = await fetch(`${API_URL}${endpoint}`, {
     ...options,
+    credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...options.headers,
     },
   });
+
+  // Gérer les erreurs HTTP
+  if (!response.ok) {
+    if (response.status === 401) {
+      return { success: false, message: 'Non authentifié' };
+    }
+    const errorData = await response.json().catch(() => ({ message: 'Erreur serveur' }));
+    throw new Error(errorData.message || `HTTP ${response.status}`);
+  }
 
   return response.json();
 };
@@ -62,31 +57,48 @@ export const authAPI = {
     const response = await fetch(`${API_URL}/auth/login`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
       body: JSON.stringify({ username, password }),
     });
     return response.json();
   },
 
-  verifyToken: async (token: string): Promise<ApiResponse> => {
-    const response = await fetch(`${API_URL}/auth/verify`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return response.json();
+  verifyToken: async (): Promise<ApiResponse> => {
+    try {
+      const response = await fetch(`${API_URL}/auth/verify`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      
+      if (response.status === 401) {
+        return { success: false, message: 'Non authentifié' };
+      }
+      
+      if (!response.ok) {
+        return { success: false, message: `Erreur ${response.status}` };
+      }
+      
+      return response.json();
+    } catch (error) {
+      return { success: false, message: 'Erreur réseau' };
+    }
   },
 
-  logout: async (token: string): Promise<ApiResponse> => {
-    const response = await fetch(`${API_URL}/auth/logout`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-    });
-    return response.json();
+  logout: async (): Promise<ApiResponse> => {
+    try {
+      const response = await fetch(`${API_URL}/auth/logout`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      
+      if (response.ok || response.status === 401) {
+        return { success: true, message: 'Déconnexion réussie' };
+      }
+      
+      return response.json();
+    } catch (error) {
+      return { success: true, message: 'Déconnexion réussie' };
+    }
   },
 };
 
@@ -105,31 +117,13 @@ export const sitesAPI = {
   getById: (id: string) =>
     fetchAPI(`/sites/${id}`),
 
-  create: (data: {
-    name: string;
-    url: string;
-    mobile_friendly: boolean;
-    quality: string;
-    update_frequency: string;
-    type: string;
-    status: string;
-    categories: string[];
-  }) =>
+  create: (data: any) =>
     fetchAPI('/sites', {
       method: 'POST',
       body: JSON.stringify(data),
     }),
 
-  update: (id: string, data: Partial<{
-    name: string;
-    url: string;
-    mobile_friendly: boolean;
-    quality: string;
-    update_frequency: string;
-    type: string;
-    status: string;
-    categories: string[];
-  }>) =>
+  update: (id: string, data: any) =>
     fetchAPI(`/sites/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),

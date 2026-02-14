@@ -127,10 +127,14 @@ export const createSite = async (req: Request, res: Response) => {
 };
 
 // PUT /api/sites/:id - Mettre à jour un site (ADMIN ONLY)
+// PUT /api/sites/:id - Mettre à jour un site (ADMIN ONLY)
 export const updateSite = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
     const updates: UpdateSiteInput = req.body;
+
+    console.log('📝 Mise à jour du site:', id);
+    console.log('📝 Données reçues:', updates);
 
     // Vérifier que le site existe
     const siteExists = await query(
@@ -139,6 +143,7 @@ export const updateSite = async (req: Request, res: Response) => {
     );
 
     if (siteExists.rows.length === 0) {
+      console.log('❌ Site non trouvé:', id);
       return res.status(404).json({
         success: false,
         message: 'Site non trouvé'
@@ -170,13 +175,15 @@ export const updateSite = async (req: Request, res: Response) => {
       values
     );
 
+    console.log('✅ Site mis à jour avec succès');
+
     res.status(200).json({
       success: true,
       message: 'Site mis à jour avec succès',
       data: result.rows[0]
     });
   } catch (error) {
-    console.error('Erreur updateSite:', error);
+    console.error('❌ Erreur updateSite:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors de la mise à jour du site'

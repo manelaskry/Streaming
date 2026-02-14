@@ -17,28 +17,40 @@ export const authMiddleware = (
   next: NextFunction
 ) => {
   try {
-    const authHeader = req.headers.authorization;
-    const token = authHeader?.startsWith('Bearer ')
-      ? authHeader.substring(7)
-      : req.cookies?.token;
+    // ✅ LOGS DE DEBUG
+    console.log('─────────────────────────────────────────');
+    console.log('🔍 authMiddleware appelé pour:', req.method, req.path);
+    console.log('🔍 Cookies reçus:', req.cookies);
+    console.log('🔍 Header Authorization:', req.headers.authorization);
+    console.log('─────────────────────────────────────────');
+
+    let token = req.cookies['admin-token'];
+
+    if (!token && req.headers.authorization) {
+      const authHeader = req.headers.authorization;
+      if (authHeader.startsWith('Bearer ')) {
+        token = authHeader.substring(7);
+      }
+    }
 
     if (!token) {
+      console.log('❌ Token manquant');
       return res.status(401).json({
         success: false,
-        message: 'Token manquant'
+        message: 'Non authentifié - Token manquant'
       });
     }
 
-    const decoded = jwt.verify(
-      token,
-      process.env.JWT_SECRET || 'fallback_secret'
-    ) as JWTPayload;
+    const secret = process.env.JWT_SECRET || 'fallback_secret';
+    const decoded = jwt.verify(token, secret) as JWTPayload;
 
     req.userId = decoded.userId;
     req.username = decoded.username;
 
+    console.log('✅ Auth réussie pour userId:', decoded.userId);
     next();
   } catch (error) {
+    console.log('❌ Erreur auth:', error);
     if (error instanceof jwt.TokenExpiredError) {
       return res.status(401).json({
         success: false,

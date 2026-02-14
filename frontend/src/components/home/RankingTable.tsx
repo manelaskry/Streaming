@@ -50,127 +50,132 @@ export function RankingTable({
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
-                {filteredSites.map((site, index) => (
-                  <motion.tr 
-                    key={site.id} 
-                    className={`transition-colors ${
-                      site.name === "Flemmix" 
-                        ? "bg-gradient-to-r from-red-500/10 to-red-600/10 hover:from-red-500/20 hover:to-red-600/20" 
-                        : "hover:bg-white/5"
-                    }`}
-                    initial={{ opacity: 0, x: -20 }}
-                    whileInView={{ opacity: 1, x: 0 }}
-                    viewport={{ once: true }}
-                    transition={{ delay: index * 0.05 }}
-                  >
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-3">
-                        {site.rank === 1 && (
-                          <motion.span 
-                            className="text-2xl"
-                            animate={{ 
-                              scale: [1, 1.2, 1],
-                              rotate: [0, 10, -10, 0]
-                            }}
-                            transition={{ 
-                              duration: 2, 
-                              repeat: Infinity,
-                              ease: "easeInOut"
-                            }}
-                          >
-                            👑
-                          </motion.span>
-                        )}
-                        <span className={`font-bold text-xl ${
-                          site.name === "Flemmix" ? "text-red-300" : "text-white"
-                        }`}>
-                          #{site.rank}
-                        </span>
-                        <span className="text-sm text-blue-300">({site.votes.toLocaleString()})</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className={`font-semibold text-lg flex items-center gap-2 ${
-                        site.name === "Flemmix" ? "text-red-300" : "text-white"
-                      }`}>
-                        {site.name}
-                        {site.name === "Flemmix" && (
-                          <motion.div
-                            animate={{ 
-                              opacity: [0.5, 1, 0.5],
-                              scale: [1, 1.1, 1]
-                            }}
-                            transition={{ 
-                              duration: 1.5, 
-                              repeat: Infinity,
-                              ease: "easeInOut"
-                            }}
-                          >
-                            <Sparkles className="w-5 h-5 text-red-400" />
-                          </motion.div>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className={`text-sm font-medium ${site.mobileFriendly ? 'text-green-400' : 'text-red-400'}`}>
-                        {site.mobileFriendly ? 'Oui' : 'Non'}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <Badge className={getQualityColor(site.quality)} variant="secondary">
-                        {site.quality}
-                      </Badge>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-blue-200">
-                        {site.lastUpdate === "2026-02-06" ? "Très fréquent" : 
-                         site.lastUpdate === "2026-02-05" ? "Souvent" : 
-                         site.lastUpdate === "2026-02-04" ? "Régulier" : "Moyen"}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-sm text-blue-200">
-                        {site.categories.join(" + ")}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex gap-2">
-                        <Button 
-                          variant="outline" 
-                          size="sm" 
-                          className={`border-white/30 text-white hover:bg-white/10 ${
-                            votedSites.has(site.id) ? 'bg-green-500/20 border-green-400/50 text-green-300' : ''
-                          }`}
-                          onClick={() => onVote(site.id, site.name)}
-                          disabled={votedSites.has(site.id)}
-                        >
-                          {votedSites.has(site.id) ? 'Voté' : 'Voter'}
-                        </Button>
-                        <Button 
-                          size="sm" 
-                          className={
-                            site.name === "Flemmix"
-                              ? "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700"
-                              : "bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
-                          }
-                          onClick={() => onVisitSite(site.url, site.name)}
-                        >
-                          Visiter
-                        </Button>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="text-right">
-                        <div className={`text-2xl font-bold ${
-                          site.name === "Flemmix" ? "text-red-400" : "text-blue-400"
-                        }`}>
-                          {site.score}
+                {filteredSites.map((site, index) => {
+                  // ✅ Vérifier si c'est le premier (peu importe le nom)
+                  const isFirstRank = index === 0;
+                  
+                  return (
+                    <motion.tr 
+                      key={site.id} 
+                      className={`transition-all duration-300 ${
+                        isFirstRank
+                          ? "bg-gradient-to-r from-red-500/20 via-red-500/10 to-transparent hover:from-red-500/30 hover:via-red-500/20 border-l-4 border-red-400 shadow-lg shadow-red-500/10" 
+                          : "hover:bg-white/5"
+                      }`}
+                      initial={{ opacity: 0, x: -20 }}
+                      whileInView={{ opacity: 1, x: 0 }}
+                      viewport={{ once: true }}
+                      transition={{ delay: index * 0.05 }}
+                    >
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          {isFirstRank && (
+                            <motion.span 
+                              className="text-2xl"
+                              animate={{ 
+                                scale: [1, 1.2, 1],
+                                rotate: [0, 10, -10, 0]
+                              }}
+                              transition={{ 
+                                duration: 2, 
+                                repeat: Infinity,
+                                ease: "easeInOut"
+                              }}
+                            >
+                              👑
+                            </motion.span>
+                          )}
+                          <span className={`font-bold text-xl ${
+                            isFirstRank ? "text-red-400" : "text-white"
+                          }`}>
+                            #{index + 1}
+                          </span>
+                          <span className="text-sm text-blue-300">({site.votes.toLocaleString()})</span>
                         </div>
-                        <div className="text-sm text-blue-300">score</div>
-                      </div>
-                    </td>
-                  </motion.tr>
-                ))}
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className={`font-semibold text-lg flex items-center gap-2 ${
+                          isFirstRank ? "text-red-300" : "text-white"
+                        }`}>
+                          {site.name}
+                          {isFirstRank && (
+                            <motion.div
+                              animate={{ 
+                                opacity: [0.5, 1, 0.5],
+                                scale: [1, 1.1, 1]
+                              }}
+                              transition={{ 
+                                duration: 1.5, 
+                                repeat: Infinity,
+                                ease: "easeInOut"
+                              }}
+                            >
+                              <Sparkles className="w-5 h-5 text-red-400" />
+                            </motion.div>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className={`text-sm font-medium ${site.mobileFriendly ? 'text-green-400' : 'text-red-400'}`}>
+                          {site.mobileFriendly ? 'Oui' : 'Non'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <Badge className={getQualityColor(site.quality)} variant="secondary">
+                          {site.quality}
+                        </Badge>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="text-sm text-blue-200">
+                          {site.lastUpdate === "2026-02-06" ? "Très fréquent" : 
+                           site.lastUpdate === "2026-02-05" ? "Souvent" : 
+                           site.lastUpdate === "2026-02-04" ? "Régulier" : "Moyen"}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <span className="text-sm text-blue-200">
+                          {site.categories.join(" + ")}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm" 
+                            className={`border-white/30 text-white hover:bg-white/10 ${
+                              votedSites.has(site.id) ? 'bg-green-500/20 border-green-400/50 text-green-300' : ''
+                            }`}
+                            onClick={() => onVote(site.id, site.name)}
+                            disabled={votedSites.has(site.id)}
+                          >
+                            {votedSites.has(site.id) ? 'Voté' : 'Voter'}
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            className={
+                              isFirstRank
+                                ? "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 shadow-lg shadow-red-500/25"
+                                : "bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
+                            }
+                            onClick={() => onVisitSite(site.url, site.name)}
+                          >
+                            Visiter
+                          </Button>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4">
+                        <div className="text-right">
+                          <div className={`text-2xl font-bold ${
+                            isFirstRank ? "text-red-400" : "text-blue-400"
+                          }`}>
+                            {site.score}
+                          </div>
+                          <div className="text-sm text-blue-300">score</div>
+                        </div>
+                      </td>
+                    </motion.tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

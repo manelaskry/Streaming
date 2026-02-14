@@ -6,9 +6,16 @@ interface StarRatingProps {
   interactive?: boolean;
   onRatingChange?: (rating: number) => void;
   rating?: number;
+  isTopThree?: boolean;
 }
 
-export function StarRating({ score, interactive = false, onRatingChange, rating }: StarRatingProps) {
+export function StarRating({ 
+  score, 
+  interactive = false, 
+  onRatingChange, 
+  rating,
+  isTopThree = false
+}: StarRatingProps) {
   if (interactive && rating !== undefined && onRatingChange) {
     return (
       <div className="flex gap-1">
@@ -28,15 +35,18 @@ export function StarRating({ score, interactive = false, onRatingChange, rating 
   }
 
   const stars = Math.round(score / 2);
+  
   return (
-    <div className="flex">
+    <div className="flex gap-1">
       {[1, 2, 3, 4, 5].map((star) => (
         <Star
           key={star}
-          className={`w-4 h-4 ${
+          className={`w-5 h-5 ${
             star <= stars
-              ? "fill-amber-400 text-amber-400"
-              : "text-muted-foreground"
+              ? isTopThree
+                ? "fill-yellow-400 text-yellow-400"  // ⭐ JAUNE FORCÉ
+                : "fill-blue-400 text-blue-400"
+              : "text-gray-400"
           }`}
         />
       ))}

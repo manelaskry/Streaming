@@ -7,9 +7,7 @@ import { AdminUser, JWTPayload } from '../types';
 const generateToken = (userId: number, username: string): string => {
   const payload: JWTPayload = { userId, username };
   const secret = process.env.JWT_SECRET || 'fallback_secret';
-  
-  // Solution compatible avec toutes les versions
-  return jwt.sign(payload, secret, { expiresIn: '7d' });
+  return jwt.sign(payload, secret, { expiresIn: '30d' } as any);
 };
 
 export const login = async (req: Request, res: Response) => {
@@ -47,16 +45,25 @@ export const login = async (req: Request, res: Response) => {
 
     const token = generateToken(admin.id, admin.username);
 
-    await query(
-      'UPDATE admins SET updated_at = CURRENT_TIMESTAMP WHERE id = $1',
-      [admin.id]
-    );
+    // Cookie
+    res.cookie('admin-token', token, {
+      httpOnly: true,
+      secure: false,
+      sameSite: 'lax' as const,
+      maxAge: 30 * 24 * 60 * 60 * 1000,
+      path: '/'
+    });
+
+    // ❌ COMMENTEZ CETTE LIGNE (temporairement)
+    // await query(
+    //   'UPDATE admins SET last_login = CURRENT_TIMESTAMP WHERE id = $1',
+    //   [admin.id]
+    // );
 
     res.status(200).json({
       success: true,
       message: 'Connexion réussie',
       data: {
-        token,
         user: {
           id: admin.id,
           username: admin.username,
@@ -72,6 +79,8 @@ export const login = async (req: Request, res: Response) => {
     });
   }
 };
+
+
 
 export const verifyToken = async (req: Request, res: Response) => {
   try {
@@ -100,6 +109,12 @@ export const verifyToken = async (req: Request, res: Response) => {
 };
 
 export const logout = async (req: Request, res: Response) => {
+  res.clearCookie('admin-token', {
+    httpOnly: true,
+    sameSite: 'lax',
+    path: '/'
+  });
+
   res.status(200).json({
     success: true,
     message: 'Déconnexion réussie'

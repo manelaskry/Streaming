@@ -1,6 +1,6 @@
 import React from "react";
 import { motion } from "framer-motion";
-import { Crown, Sparkles, ExternalLink, ThumbsUp, CheckCircle } from "lucide-react";
+import { Crown, Sparkles, ExternalLink, ThumbsUp, CheckCircle, Star } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,10 +49,10 @@ export function PodiumSection({
               whileHover={{ y: -8 }}
               className={`relative ${index === 0 ? 'md:order-2 md:scale-110' : index === 1 ? 'md:order-1' : 'md:order-3'}`}
             >
-              {/* Effets spéciaux pour Flemmix (#1) */}
-              {site.name === "Flemmix" && (
+              {/* ✅ Effets spéciaux pour le PREMIER (peu importe son nom) */}
+              {index === 0 && (
                 <>
-                  {/* Aura clignotante */}
+                  {/* Aura clignotante ROUGE */}
                   <motion.div
                     className="absolute inset-0 bg-gradient-to-r from-red-400/20 to-red-600/20 rounded-2xl blur-xl"
                     animate={{
@@ -91,16 +91,16 @@ export function PodiumSection({
               )}
 
               <Card className={`overflow-hidden backdrop-blur-md border transition-all duration-300 shadow-xl relative z-10 ${
-                site.name === "Flemmix" 
+                index === 0
                   ? "bg-gradient-to-br from-red-500/20 to-red-600/20 border-red-400/50 shadow-red-500/25" 
                   : "bg-white/10 border-white/20 hover:border-blue-400/50"
               }`}>
                 {index === 0 && (
                   <motion.div 
                     className="bg-gradient-to-r from-red-400 to-red-600 text-white text-center py-3 font-bold text-lg relative overflow-hidden"
-                    animate={site.name === "Flemmix" ? {
+                    animate={{
                       backgroundPosition: ["0% 50%", "100% 50%", "0% 50%"],
-                    } : {}}
+                    }}
                     transition={{
                       duration: 3,
                       repeat: Infinity,
@@ -119,8 +119,8 @@ export function PodiumSection({
                 )}
                 <CardContent className="p-8 text-center">
                   <div className="text-4xl font-bold text-white mb-3 flex items-center justify-center gap-2">
-                    #{site.rank}
-                    {site.name === "Flemmix" && (
+                    #{index + 1}
+                    {index === 0 && (
                       <motion.div
                         animate={{ rotate: 360 }}
                         transition={{ duration: 2, repeat: Infinity, ease: "linear" }}
@@ -130,15 +130,19 @@ export function PodiumSection({
                     )}
                   </div>
                   <h3 className={`text-2xl font-bold mb-4 ${
-                    site.name === "Flemmix" ? "text-red-300" : "text-white"
+                    index === 0 ? "text-red-300" : "text-white"
                   }`}>
                     {site.name}
                   </h3>
                   <div className="flex justify-center mb-4">
-                    <StarRating score={site.score} />
+                  <div className="flex gap-1">
+                    {[1, 2, 3, 4, 5].map((i) => (
+                      <Star key={i} className="w-5 h-5 fill-yellow-400 text-yellow-400" />
+                    ))}
                   </div>
+                </div>
                   <div className={`text-3xl font-bold mb-4 ${
-                    site.name === "Flemmix" ? "text-red-400" : "text-blue-400"
+                    index === 0 ? "text-red-400" : "text-blue-400"
                   }`}>
                     {site.score}
                   </div>
@@ -169,7 +173,7 @@ export function PodiumSection({
                     <Button 
                       size="sm" 
                       className={`flex-1 ${
-                        site.name === "Flemmix"
+                        index === 0
                           ? "bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 shadow-lg shadow-red-500/25"
                           : "bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700"
                       }`}

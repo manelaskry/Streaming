@@ -1,12 +1,16 @@
 import React, { useState, useMemo, useEffect } from "react";
 import { toast } from "sonner";
 import { 
-  STREAMING_SITES, 
   FilterOptions, 
   USER_COMMENTS,
   organizeCommentsWithReplies,
-  type UserComment
+  type UserComment,
+  type StreamingSite
 } from "@/lib/index";
+
+// Import API
+import { sitesAPI } from "@/services/api";
+import { mapSiteFromBackend } from "@/utils/mappers";
 
 // Import all the refactored components
 import { Header } from "@/components/Header";
@@ -22,6 +26,10 @@ import BlogSection from "@/components/BlogSection";
 import { Footer } from "@/components/Footer";
 
 export default function Home() {
+  // ✅ NOUVEAU : État pour les sites chargés depuis l'API
+  const [sites, setSites] = useState<StreamingSite[]>([]);
+  const [isLoadingSites, setIsLoadingSites] = useState(true);
+
   const [filters, setFilters] = useState<FilterOptions>({
     search: "",
     quality: "all",
@@ -42,6 +50,29 @@ export default function Home() {
   const [replyText, setReplyText] = useState("");
   const [votedSites, setVotedSites] = useState<Set<string>>(new Set());
 
+  // ✅ NOUVEAU : Charger les sites depuis l'API
+  useEffect(() => {
+    const fetchSites = async () => {
+      setIsLoadingSites(true);
+      try {
+        const response = await sitesAPI.getAll();
+        if (response.success && response.data) {
+          const mappedSites = response.data.map(mapSiteFromBackend);
+          setSites(mappedSites);
+        } else {
+          toast.error("❌ Impossible de charger les sites");
+        }
+      } catch (error) {
+        console.error('Erreur chargement sites:', error);
+        toast.error("❌ Erreur de connexion au serveur");
+      } finally {
+        setIsLoadingSites(false);
+      }
+    };
+
+    fetchSites();
+  }, []);
+
   // Charger les commentaires depuis le localStorage au démarrage
   useEffect(() => {
     const savedComments = localStorage.getItem('streamguide-comments');
@@ -57,17 +88,26 @@ export default function Home() {
     }
   }, []);
 
-  const filteredSites = useMemo(() => {
-    return STREAMING_SITES.filter((site) => {
+// ✅ Filtrer ET trier par votes (décroissant)
+const filteredSites = useMemo(() => {
+  return sites
+    .filter((site) => {
       const matchesSearch = site.name.toLowerCase().includes(filters.search.toLowerCase());
       const matchesQuality = filters.quality === "all" || site.quality === filters.quality;
       const matchesCategory = filters.category === "all" || site.categories.includes(filters.category as any);
       const matchesStatus = filters.status === "all" || site.status === filters.status;
       return matchesSearch && matchesQuality && matchesCategory && matchesStatus;
+    })
+    .sort((a, b) => {
+      // ✅ Tri par votes (décroissant), puis par score
+      if (b.votes !== a.votes) {
+        return b.votes - a.votes;
+      }
+      return b.score - a.score;
     });
-  }, [filters]);
+}, [sites, filters]);
 
-  const topThree = filteredSites.slice(0, 3);
+const topThree = filteredSites.slice(0, 3);
 
   // Charger les votes depuis localStorage
   useEffect(() => {
@@ -135,10 +175,10 @@ export default function Home() {
     // Créer la réponse
     const reply: UserComment = {
       id: Date.now().toString(),
-      username: "Visiteur", // Nom par défaut pour les réponses
+      username: "Visiteur",
       siteId: "general",
       siteName: "StreamGuide",
-      rating: 0, // Pas de note pour les réponses
+      rating: 0,
       comment: replyText.trim(),
       date: new Date().toISOString().split('T')[0],
       verified: false,
@@ -164,31 +204,44 @@ export default function Home() {
     toast.success("Réponse publiée ! 💬");
   };
 
-  // Fonction pour gérer les votes
-  const handleVote = (siteId: string, siteName: string) => {
+  // ✅ MODIFIÉ : Fonction pour gérer les votes (avec appel API)
+  const handleVote = async (siteId: string, siteName: string) => {
     if (votedSites.has(siteId)) {
       toast.info(`Vous avez déjà voté pour ${siteName} !`);
       return;
     }
 
-   
-    const newVotedSites = new Set(votedSites);
-    newVotedSites.add(siteId);
-    setVotedSites(newVotedSites);
+    try {
+      // Appel API pour voter
+      const response = await sitesAPI.vote(siteId);
+      
+      if (response.success) {
+        // Mettre à jour localement
+        const newVotedSites = new Set(votedSites);
+        newVotedSites.add(siteId);
+        setVotedSites(newVotedSites);
+        localStorage.setItem('voted-sites', JSON.stringify([...newVotedSites]));
 
-   
-    localStorage.setItem('voted-sites', JSON.stringify([...newVotedSites]));
+        // Mettre à jour le site dans la liste
+        if (response.data) {
+          const updatedSite = mapSiteFromBackend(response.data);
+          setSites(sites.map(s => s.id === siteId ? updatedSite : s));
+        }
 
-    toast.success(`🗳️ Vote enregistré pour ${siteName} ! Merci pour votre participation.`);
+        toast.success(`🗳️ Vote enregistré pour ${siteName} ! Merci pour votre participation.`);
+      } else {
+        toast.error("❌ Erreur lors du vote");
+      }
+    } catch (error) {
+      console.error('Erreur vote:', error);
+      toast.error("❌ Erreur de connexion au serveur");
+    }
   };
 
-
   const handleVisitSite = (siteUrl: string, siteName: string) => {
-  
     window.open(siteUrl, '_blank', 'noopener,noreferrer');
     toast.success(`🚀 Redirection vers ${siteName}...`);
   };
-
 
   const scrollToRanking = () => {
     const rankingSection = document.getElementById('ranking-section');
@@ -196,7 +249,6 @@ export default function Home() {
       rankingSection.scrollIntoView({ behavior: 'smooth' });
     }
   };
-
 
   const scrollToComments = () => {
     const commentsSection = document.getElementById('comments-section');
@@ -209,11 +261,21 @@ export default function Home() {
     switch (quality) {
       case "4K": return "text-purple-600 bg-purple-100 dark:bg-purple-900/30 dark:text-purple-300";
       case "HD": return "text-blue-600 bg-blue-100 dark:bg-blue-900/30 dark:text-blue-300";
+      case "Full HD": 
       case "1080p": return "text-green-600 bg-green-100 dark:bg-green-900/30 dark:text-green-300";
       case "720p": return "text-orange-600 bg-orange-100 dark:bg-orange-900/30 dark:text-orange-300";
       default: return "text-gray-600 bg-gray-100 dark:bg-gray-800 dark:text-gray-300";
     }
   };
+
+  // ✅ Loader pendant le chargement
+  if (isLoadingSites) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 flex items-center justify-center">
+        <div className="text-white text-xl">Chargement des sites...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900">
