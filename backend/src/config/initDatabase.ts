@@ -23,7 +23,7 @@ async function initDatabase() {
     `);
     console.log('✅ Table admins créée');
 
-    // Table streaming_sites (mise à jour)
+    // Table streaming_sites
     await client.query(`
       CREATE TABLE IF NOT EXISTS streaming_sites (
         id SERIAL PRIMARY KEY,
@@ -45,11 +45,10 @@ async function initDatabase() {
     `);
     console.log('✅ Table streaming_sites créée');
 
-    // Table comments (avec support des réponses)
+    // Table comments (SANS site_id)
     await client.query(`
       CREATE TABLE IF NOT EXISTS comments (
         id SERIAL PRIMARY KEY,
-        site_id INTEGER REFERENCES streaming_sites(id) ON DELETE CASCADE,
         username VARCHAR(50) NOT NULL,
         email VARCHAR(100),
         comment TEXT NOT NULL,
@@ -61,11 +60,10 @@ async function initDatabase() {
     `);
     console.log('✅ Table comments créée');
 
-    // Index
+    // Index (✅ SANS idx_comments_site_id)
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_sites_rank ON streaming_sites(rank);
       CREATE INDEX IF NOT EXISTS idx_sites_status ON streaming_sites(status);
-      CREATE INDEX IF NOT EXISTS idx_comments_site_id ON comments(site_id);
       CREATE INDEX IF NOT EXISTS idx_comments_parent_id ON comments(parent_id);
       CREATE INDEX IF NOT EXISTS idx_comments_verified ON comments(verified);
     `);

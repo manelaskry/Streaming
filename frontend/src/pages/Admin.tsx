@@ -2,11 +2,10 @@ import { useState, useEffect } from "react";
 import { BarChart3, Settings, MessageSquare, TrendingUp } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
-import { USER_COMMENTS, type StreamingSite, type UserComment } from "@/lib/index";
-import { mapSiteFromBackend, mapSiteToBackend } from "@/utils/mappers";
+import { type StreamingSite, type UserComment } from "@/lib/index";
 
-// ✅ SIMPLIFIÉ : Plus besoin de getToken, setToken, removeToken
-import { authAPI, sitesAPI } from "@/services/api";
+import { authAPI, sitesAPI, commentsAPI } from "@/services/api";
+import { mapSiteFromBackend } from "@/utils/mappers";
 
 // Import refactored components
 import { AdminLogin } from "@/components/admin/AdminLogin";
@@ -23,9 +22,43 @@ export default function AdminPanel() {
   const [isSitesLoading, setIsSitesLoading] = useState(false);
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
   const [sites, setSites] = useState<StreamingSite[]>([]);
-  const [comments, setComments] = useState(USER_COMMENTS);
+  const [comments, setComments] = useState<UserComment[]>([]);  // ✅ Commentaires réels
   const [editingSite, setEditingSite] = useState<StreamingSite | null>(null);
   const [currentUser, setCurrentUser] = useState<any>(null);
+
+ const fetchComments = async () => {
+  try {
+    const response = await commentsAPI.getAll();
+    if (response.success && response.data) {
+      const mappedComments = response.data.map((c: any) => ({
+        id: String(c.id), // ✅ Pas de préfixe pour l'admin (il gère seulement la BDD)
+        username: c.username,
+        siteId: c.site_id?.toString() || 'general',
+        siteName: c.site_name || 'StreamGuide',
+        rating: c.rating || 0,
+        comment: c.comment,
+        date: c.created_at?.split('T')[0] || new Date().toISOString().split('T')[0],
+        verified: c.verified || false,
+        parentId: c.parent_id?.toString(),
+        replies: c.replies?.map((r: any) => ({
+          id: String(r.id),
+          username: r.username,
+          siteId: r.site_id?.toString(),
+          siteName: r.site_name,
+          rating: 0,
+          comment: r.comment,
+          date: r.created_at?.split('T')[0],
+          verified: r.verified,
+          parentId: r.parent_id?.toString(),
+        })) || []
+      }));
+      setComments(mappedComments);
+    }
+  } catch (error) {
+    console.error('Erreur fetchComments:', error);
+    toast.error("❌ Erreur de chargement des commentaires");
+  }
+};
 
   // ── Charger les sites ──
   const fetchSites = async () => {
@@ -46,34 +79,33 @@ export default function AdminPanel() {
     }
   };
 
-
-useEffect(() => {
-  const checkAuth = async () => {
-    try {
-      const response = await authAPI.verifyToken();
-      
-      if (response.success && response.data?.user) {
-        setIsAuthenticated(true);
-        setCurrentUser(response.data.user);
-        await fetchSites();
-      } else {
+  // ── Vérifier l'auth au chargement ──
+  useEffect(() => {
+    const checkAuth = async () => {
+      try {
+        const response = await authAPI.verifyToken();
+        
+        if (response.success && response.data?.user) {
+          setIsAuthenticated(true);
+          setCurrentUser(response.data.user);
+          await Promise.all([fetchSites(), fetchComments()]);  // ✅ Charger sites ET commentaires
+        } else {
+          setIsAuthenticated(false);
+        }
+      } catch (error: any) {
+        if (error?.status !== 401) {
+          console.error('Erreur vérification:', error);
+        }
         setIsAuthenticated(false);
+      } finally {
+        setIsLoading(false);
       }
-    } catch (error: any) {
-      // ✅ NE PAS logger l'erreur si c'est juste "non authentifié"
-      if (error?.status !== 401) {
-        console.error('Erreur vérification:', error);
-      }
-      setIsAuthenticated(false);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+    };
 
-  checkAuth();
-}, []);
+    checkAuth();
+  }, []);
 
-  // ✅ SIMPLIFIÉ : Login
+  // ── Login ──
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -81,14 +113,11 @@ useEffect(() => {
       const response = await authAPI.login(loginForm.username, loginForm.password);
       
       if (response.success && response.data) {
-        // ❌ Plus besoin de setToken !
-        // Le cookie est déjà sauvegardé automatiquement par le navigateur
-        
         setCurrentUser(response.data.user);
         setIsAuthenticated(true);
         toast.success("🔐 Connexion admin réussie !");
         setLoginForm({ username: "", password: "" });
-        await fetchSites();
+        await Promise.all([fetchSites(), fetchComments()]);
       } else {
         toast.error("❌ " + (response.message || "Identifiants incorrects"));
       }
@@ -98,45 +127,64 @@ useEffect(() => {
     }
   };
 
-  // ✅ SIMPLIFIÉ : Logout
+  // ── Logout ──
   const handleLogout = async () => {
     try {
       await authAPI.logout();
-      // Le cookie est supprimé par le backend
     } catch (error) {
       console.error('Erreur déconnexion:', error);
     } finally {
-      // Nettoyer l'état local
       setIsAuthenticated(false);
       setCurrentUser(null);
       setSites([]);
+      setComments([]);
       setLoginForm({ username: "", password: "" });
       toast.info("👋 Déconnexion réussie");
     }
   };
 
-  // ── Commentaires ──
-  const handleDeleteComment = (commentId: string) => {
-    setComments(comments.filter(c => c.id !== commentId));
-    toast.success("🗑️ Commentaire supprimé");
+  // ✅ NOUVEAU : Approuver un commentaire
+  const handleApproveComment = async (commentId: string) => {
+    try {
+      const response = await commentsAPI.approve(commentId);
+      if (response.success) {
+        setComments(comments.map(c => 
+          c.id === commentId ? { ...c, verified: true } : c
+        ));
+        toast.success("✅ Commentaire approuvé");
+      } else {
+        toast.error("❌ Erreur lors de l'approbation");
+      }
+    } catch (error) {
+      console.error('Erreur approbation:', error);
+      toast.error("❌ Erreur de connexion au serveur");
+    }
   };
 
-  const handleApproveComment = (commentId: string) => {
-    setComments(comments.map(c => 
-      c.id === commentId ? { ...c, verified: true } : c
-    ));
-    toast.success("✅ Commentaire approuvé");
+  // ✅ NOUVEAU : Supprimer un commentaire
+  const handleDeleteComment = async (commentId: string) => {
+    try {
+      const response = await commentsAPI.delete(commentId);
+      if (response.success) {
+        setComments(comments.filter(c => c.id !== commentId));
+        toast.success("🗑️ Commentaire supprimé");
+      } else {
+        toast.error("❌ Erreur lors de la suppression");
+      }
+    } catch (error) {
+      console.error('Erreur suppression:', error);
+      toast.error("❌ Erreur de connexion au serveur");
+    }
   };
-
 
   // ── Sites ──
-const handleEditSite = (site: StreamingSite) => setEditingSite(site);
+  const handleEditSite = (site: StreamingSite) => setEditingSite(site);
 
-const handleSaveSite = async () => {
+  const handleSaveSite = async () => {
     if (!editingSite) return;
     
     try {
-      const backendData = mapSiteToBackend(editingSite);
+      const backendData = mapSiteFromBackend(editingSite);
       const response = await sitesAPI.update(editingSite.id, backendData);
 
       if (response.success && response.data) {
@@ -153,17 +201,14 @@ const handleSaveSite = async () => {
     }
   };
 
-  // ✅ FONCTION 3 : Site créé
   const handleSiteCreated = (newSite: any) => {
     const mappedSite = mapSiteFromBackend(newSite);
     setSites((prev) => [...prev, mappedSite]);
   };
 
-const handleDeleteSite = (siteId: string) => {
-  setSites((prev) => prev.filter((s) => s.id.toString() !== siteId));
-};
-
-
+  const handleDeleteSite = (siteId: string) => {
+    setSites((prev) => prev.filter((s) => s.id !== siteId));
+  };
 
   // ── Loader ──
   if (isLoading) {

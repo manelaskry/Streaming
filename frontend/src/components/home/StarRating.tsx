@@ -16,6 +16,7 @@ export function StarRating({
   rating,
   isTopThree = false
 }: StarRatingProps) {
+  // ✅ Mode interactif (pour le formulaire)
   if (interactive && rating !== undefined && onRatingChange) {
     return (
       <div className="flex gap-1">
@@ -34,6 +35,7 @@ export function StarRating({
     );
   }
 
+  // ✅ Mode affichage (toujours jaune/doré)
   const stars = Math.round(score / 2);
   
   return (
@@ -43,9 +45,7 @@ export function StarRating({
           key={star}
           className={`w-5 h-5 ${
             star <= stars
-              ? isTopThree
-                ? "fill-yellow-400 text-yellow-400"  // ⭐ JAUNE FORCÉ
-                : "fill-blue-400 text-blue-400"
+              ? "fill-amber-400 text-amber-400" // ✅ TOUJOURS JAUNE
               : "text-gray-400"
           }`}
         />

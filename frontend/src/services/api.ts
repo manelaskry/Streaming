@@ -135,3 +135,35 @@ export const sitesAPI = {
   vote: (id: string) =>
     fetchAPI(`/sites/${id}/vote`, { method: 'POST' }),
 };
+
+// ─── Comments API ────────────────────────────────────────────────────────────
+
+export const commentsAPI = {
+  // Récupérer tous les commentaires (ADMIN)
+  getAll: () => fetchAPI('/comments'),
+
+  // Récupérer les commentaires publics vérifiés
+  getPublic: () => fetchAPI('/comments/public'),
+
+  // Créer un nouveau commentaire (SANS site_id)
+  create: (data: {
+    username: string;
+    email?: string;
+    comment: string;
+    rating: number;
+    parent_id?: number;
+  }) => fetchAPI('/comments', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  }),
+
+  // Approuver un commentaire (ADMIN)
+  approve: (commentId: string) => fetchAPI(`/comments/${commentId}/approve`, {
+    method: 'PUT',
+  }),
+
+  // Supprimer un commentaire (ADMIN)
+  delete: (commentId: string) => fetchAPI(`/comments/${commentId}`, {
+    method: 'DELETE',
+  }),
+};

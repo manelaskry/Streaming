@@ -1,7 +1,6 @@
 import express from 'express';
 import {
   getAllComments,
-  getCommentsBySite,
   getPublicComments,
   createComment,
   approveComment,
@@ -9,12 +8,10 @@ import {
 } from '../controllers/commentsController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 
-
 const router = express.Router();
 
 // Routes publiques
 router.get('/public', getPublicComments);
-router.get('/site/:siteId', getCommentsBySite);
 router.post('/', createComment);
 
 // Routes admin (protégées)

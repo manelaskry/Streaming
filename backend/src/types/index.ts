@@ -61,8 +61,6 @@ export interface UpdateSiteInput {
 // ====== COMMENTAIRES ======
 export interface Comment {
   id: number;
-  site_id: number;
-  site_name?: string;        // Pour l'affichage
   username: string;
   email?: string;
   comment: string;
@@ -74,7 +72,6 @@ export interface Comment {
 }
 
 export interface CreateCommentInput {
-  site_id: number;
   username: string;
   email?: string;
   comment: string;

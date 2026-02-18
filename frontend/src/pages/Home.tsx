@@ -9,7 +9,7 @@ import {
 } from "@/lib/index";
 
 // Import API
-import { sitesAPI } from "@/services/api";
+import { sitesAPI, commentsAPI } from "@/services/api";
 import { mapSiteFromBackend } from "@/utils/mappers";
 
 // Import all the refactored components
@@ -25,8 +25,9 @@ import { SecurityTipsSection } from "@/components/SecurityTipsSection";
 import BlogSection from "@/components/BlogSection";
 import { Footer } from "@/components/Footer";
 
+
 export default function Home() {
-  // ✅ NOUVEAU : État pour les sites chargés depuis l'API
+  // États pour les sites
   const [sites, setSites] = useState<StreamingSite[]>([]);
   const [isLoadingSites, setIsLoadingSites] = useState(true);
 
@@ -44,13 +45,15 @@ export default function Home() {
     rating: 5,
   });
 
+  // ✅ États pour les commentaires (statiques + réels)
   const [comments, setComments] = useState<UserComment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [replyText, setReplyText] = useState("");
   const [votedSites, setVotedSites] = useState<Set<string>>(new Set());
+  const [replyUsername, setReplyUsername] = useState(""); 
 
-  // ✅ NOUVEAU : Charger les sites depuis l'API
+  // ✅ Charger les sites depuis l'API
   useEffect(() => {
     const fetchSites = async () => {
       setIsLoadingSites(true);
@@ -73,33 +76,87 @@ export default function Home() {
     fetchSites();
   }, []);
 
-  // Charger les commentaires depuis le localStorage au démarrage
-  useEffect(() => {
-    const savedComments = localStorage.getItem('streamguide-comments');
-    if (savedComments) {
-      try {
-        const parsedComments = JSON.parse(savedComments);
-        setComments([...USER_COMMENTS, ...parsedComments]);
-      } catch (error) {
+useEffect(() => {
+  const fetchMyVotes = async () => {
+    try {
+      console.log('🔍 Chargement des votes de l\'utilisateur...');
+      const response = await sitesAPI.getMyVotes();
+      
+      if (response.success && Array.isArray(response.data)) {
+        console.log('✅ Sites déjà votés:', response.data);
+        setVotedSites(new Set(response.data));
+      }
+    } catch (error) {
+      console.error('❌ Erreur chargement votes:', error);
+    }
+  };
+
+  fetchMyVotes();
+}, []);
+
+// ✅ Charger les commentaires UNE SEULE FOIS au montage
+useEffect(() => {
+  const fetchComments = async () => {
+    try {
+      console.log('🔄 Chargement des commentaires...');
+      
+      const response = await commentsAPI.getPublic();
+      
+      if (response.success && Array.isArray(response.data)) {
+        const dbComments: UserComment[] = response.data.map((c: any) => {
+          const mappedReplies = Array.isArray(c.replies) 
+            ? c.replies.map((r: any) => ({
+                id: `db-${r.id}`,
+                username: r.username || 'Anonyme',
+                siteId: 'general',
+                siteName: 'StreamGuide',
+                rating: r.rating || 0,
+                comment: r.comment || '',
+                date: r.created_at || new Date().toISOString(),
+                verified: r.verified === true,
+                parentId: r.parent_id ? `db-${r.parent_id}` : undefined,
+              }))
+            : [];
+
+          return {
+            id: `db-${c.id}`,
+            username: c.username || 'Anonyme',
+            siteId: 'general',
+            siteName: 'StreamGuide',
+            rating: c.rating || 0,
+            comment: c.comment || '',
+            date: c.created_at || new Date().toISOString(),
+            verified: true,
+            parentId: c.parent_id ? `db-${c.parent_id}` : undefined,
+            replies: mappedReplies
+          };
+        });
+
+        const allComments = [...dbComments, ...USER_COMMENTS];
+        setComments(allComments);
+      } else {
         setComments(USER_COMMENTS);
       }
-    } else {
+    } catch (error) {
+      console.error('❌ Erreur chargement commentaires:', error);
       setComments(USER_COMMENTS);
     }
-  }, []);
+  };
 
-// ✅ Filtrer ET trier par votes (décroissant)
-const filteredSites = useMemo(() => {
+  fetchComments(); 
+}, []); 
+
+ const filteredSites = useMemo(() => {
   return sites
     .filter((site) => {
       const matchesSearch = site.name.toLowerCase().includes(filters.search.toLowerCase());
       const matchesQuality = filters.quality === "all" || site.quality === filters.quality;
-      const matchesCategory = filters.category === "all" || site.categories.includes(filters.category as any);
+      const matchesCategory = filters.category === "all" || 
+        (site.type && site.type === filters.category);
       const matchesStatus = filters.status === "all" || site.status === filters.status;
       return matchesSearch && matchesQuality && matchesCategory && matchesStatus;
     })
     .sort((a, b) => {
-      // ✅ Tri par votes (décroissant), puis par score
       if (b.votes !== a.votes) {
         return b.votes - a.votes;
       }
@@ -107,136 +164,196 @@ const filteredSites = useMemo(() => {
     });
 }, [sites, filters]);
 
-const topThree = filteredSites.slice(0, 3);
+    const topThree = useMemo(() => {
+    return [...sites]
+      .sort((a, b) => {
+        if (b.votes !== a.votes) {
+          return b.votes - a.votes;
+        }
+        return b.score - a.score;
+      })
+      .slice(0, 3);
+  }, [sites]);
 
-  // Charger les votes depuis localStorage
-  useEffect(() => {
-    const savedVotes = localStorage.getItem('voted-sites');
-    if (savedVotes) {
-      try {
-        const parsedVotes = JSON.parse(savedVotes);
-        setVotedSites(new Set(parsedVotes));
-      } catch (error) {
-        console.error('Erreur lors du chargement des votes:', error);
-      }
+
+  
+// ✅ Soumettre un commentaire (SANS site_id)
+const handleCommentSubmit = async (e: React.FormEvent) => {
+  e.preventDefault();
+  setIsSubmitting(true);
+
+  if (!newComment.username.trim() || !newComment.email.trim() || !newComment.comment.trim()) {
+    toast.error("Veuillez remplir tous les champs obligatoires");
+    setIsSubmitting(false);
+    return;
+  }
+
+  try {
+    const response = await commentsAPI.create({
+      username: newComment.username.trim(),
+      email: newComment.email.trim(),
+      comment: newComment.comment.trim(),
+      rating: newComment.rating,
+    });
+
+    if (response.success) {
+      toast.success("💬 Commentaire envoyé ! En attente de modération...");
+      setNewComment({ username: "", email: "", comment: "", rating: 5 });
+    } else {
+      toast.error("❌ " + (response.message || "Erreur lors de l'envoi"));
     }
-  }, []);
+  } catch (error) {
+    console.error('Erreur envoi commentaire:', error);
+    toast.error("❌ Erreur de connexion au serveur");
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
-  const handleCommentSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsSubmitting(true);
+const handleReplySubmit = async (parentId: string) => {
+  // ✅ Valider le nom ET le texte
+  if (!replyUsername.trim()) {
+    toast.error("Veuillez entrer votre nom");
+    return;
+  }
+  
+  if (!replyText.trim()) {
+    toast.error("Veuillez saisir votre réponse");
+    return;
+  }
 
-    // Validation
-    if (!newComment.username.trim() || !newComment.email.trim() || !newComment.comment.trim()) {
-      toast.error("Veuillez remplir tous les champs obligatoires");
+  setIsSubmitting(true);
+
+  try {
+    const realParentId = parentId.startsWith('db-') 
+      ? parseInt(parentId.replace('db-', '')) 
+      : null;
+
+    if (!realParentId) {
+      toast.error("Impossible de répondre aux commentaires statiques");
       setIsSubmitting(false);
       return;
     }
 
-    // Créer le nouveau commentaire
-    const comment: UserComment = {
-      id: Date.now().toString(),
-      username: newComment.username.trim(),
-      siteId: "general",
-      siteName: "StreamGuide",
-      rating: newComment.rating,
-      comment: newComment.comment.trim(),
-      date: new Date().toISOString().split('T')[0],
-      verified: false,
-    };
-
-    // Simuler un délai d'envoi
-    await new Promise(resolve => setTimeout(resolve, 1000));
-
-    // Ajouter le commentaire à la liste
-    const updatedComments = [comment, ...comments];
-    setComments(updatedComments);
-
-    // Sauvegarder dans localStorage (seulement les nouveaux commentaires)
-    const newComments = updatedComments.filter(c => !USER_COMMENTS.find(uc => uc.id === c.id));
-    localStorage.setItem('streamguide-comments', JSON.stringify(newComments));
-
-    // Réinitialiser le formulaire
-    setNewComment({ username: "", email: "", comment: "", rating: 5 });
-    setIsSubmitting(false);
-
-    toast.success("Commentaire publié avec succès ! 🎉");
-  };
-
-  // Fonction pour soumettre une réponse
-  const handleReplySubmit = async (parentId: string) => {
-    if (!replyText.trim()) {
-      toast.error("Veuillez saisir votre réponse");
-      return;
-    }
-
-    setIsSubmitting(true);
-
-    // Créer la réponse
-    const reply: UserComment = {
-      id: Date.now().toString(),
-      username: "Visiteur",
-      siteId: "general",
-      siteName: "StreamGuide",
-      rating: 0,
+    const response = await commentsAPI.create({
+      username: replyUsername.trim(), // ✅ Utiliser le nom saisi
       comment: replyText.trim(),
-      date: new Date().toISOString().split('T')[0],
-      verified: false,
-      parentId: parentId,
-    };
+      rating: 0,
+      parent_id: realParentId,
+    });
 
-    // Simuler un délai d'envoi
-    await new Promise(resolve => setTimeout(resolve, 800));
-
-    // Ajouter la réponse à la liste
-    const updatedComments = [...comments, reply];
-    setComments(updatedComments);
-
-    // Sauvegarder dans localStorage
-    const newComments = updatedComments.filter(c => !USER_COMMENTS.find(uc => uc.id === c.id));
-    localStorage.setItem('streamguide-comments', JSON.stringify(newComments));
-
-    // Réinitialiser
-    setReplyText("");
-    setReplyingTo(null);
-    setIsSubmitting(false);
-
-    toast.success("Réponse publiée ! 💬");
-  };
-
-  // ✅ MODIFIÉ : Fonction pour gérer les votes (avec appel API)
-  const handleVote = async (siteId: string, siteName: string) => {
-    if (votedSites.has(siteId)) {
-      toast.info(`Vous avez déjà voté pour ${siteName} !`);
-      return;
+    if (response.success) {
+      toast.success("💬 Réponse envoyée ! Elle sera visible après validation par un modérateur.");
+      setReplyText("");
+      setReplyUsername(""); // ✅ Réinitialiser le nom
+      setReplyingTo(null);
+    } else {
+      toast.error("❌ " + (response.message || "Erreur lors de l'envoi"));
     }
+  } catch (error) {
+    console.error('Erreur envoi réponse:', error);
+    toast.error("❌ Erreur de connexion au serveur");
+  } finally {
+    setIsSubmitting(false);
+  }
+};
 
-    try {
-      // Appel API pour voter
-      const response = await sitesAPI.vote(siteId);
+const refreshComments = async () => {
+  try {
+    console.log('🔄 Rafraîchissement manuel...');
+    
+    const response = await commentsAPI.getPublic();
+    
+    console.log('📊 Réponse refresh:', response);
+    
+    if (response.success && Array.isArray(response.data)) {
+      const dbComments: UserComment[] = response.data.map((c: any) => {
+        const mappedReplies = Array.isArray(c.replies) 
+          ? c.replies.map((r: any) => ({
+              id: `db-${r.id}`,
+              username: r.username || 'Anonyme',
+              siteId: 'general',
+              siteName: 'StreamGuide',
+              rating: r.rating || 0,
+              comment: r.comment || '',
+              date: r.created_at || new Date().toISOString(),
+              verified: r.verified === true,
+              parentId: r.parent_id ? `db-${r.parent_id}` : undefined,
+            }))
+          : [];
+
+        return {
+          id: `db-${c.id}`,
+          username: c.username || 'Anonyme',
+          siteId: 'general',
+          siteName: 'StreamGuide',
+          rating: c.rating || 0,
+          comment: c.comment || '',
+          date: c.created_at || new Date().toISOString(),
+          verified: true,
+          parentId: c.parent_id ? `db-${c.parent_id}` : undefined,
+          replies: mappedReplies
+        };
+      });
+
+      const allComments = [...dbComments, ...USER_COMMENTS];
+      setComments(allComments);
       
-      if (response.success) {
-        // Mettre à jour localement
-        const newVotedSites = new Set(votedSites);
-        newVotedSites.add(siteId);
-        setVotedSites(newVotedSites);
-        localStorage.setItem('voted-sites', JSON.stringify([...newVotedSites]));
-
-        // Mettre à jour le site dans la liste
-        if (response.data) {
-          const updatedSite = mapSiteFromBackend(response.data);
-          setSites(sites.map(s => s.id === siteId ? updatedSite : s));
-        }
-
-        toast.success(`🗳️ Vote enregistré pour ${siteName} ! Merci pour votre participation.`);
-      } else {
-        toast.error("❌ Erreur lors du vote");
+      toast.success(`🔄 ${dbComments.length} commentaire(s) de la base de données chargés`);
+    } else {
+      toast.info("ℹ️ Utilisation des commentaires statiques uniquement");
+      setComments(USER_COMMENTS);
+    }
+  } catch (error) {
+    console.error('❌ Erreur refresh:', error);
+    toast.error("❌ Erreur de rechargement");
+  }
+};
+  // Fonction pour gérer les votes
+ const handleVote = async (siteId: string, siteName: string) => {
+  try {
+    console.log('🗳️ Tentative de vote pour:', siteName);
+    
+    // ✅ Appel API - Le backend vérifie l'IP et la BDD
+    const response = await sitesAPI.vote(siteId);
+    
+    if (response.success) {
+      // ✅ Vote accepté
+      console.log('✅ Vote accepté');
+      
+      // Mettre à jour le site dans la liste locale
+      if (response.data) {
+        const updatedSite = mapSiteFromBackend(response.data);
+        setSites(sites.map(s => s.id === siteId ? updatedSite : s));
       }
-    } catch (error) {
-      console.error('Erreur vote:', error);
+
+      // ✅ Marquer comme voté LOCALEMENT (pour l'UI uniquement)
+      setVotedSites(prev => new Set([...prev, siteId]));
+      
+      toast.success(`🗳️ Vote enregistré pour ${siteName} ! Merci pour votre participation.`);
+    } else {
+      // ❌ Vote refusé par le backend (déjà voté ou erreur)
+      console.log('❌ Vote refusé:', response.message);
+      
+      // ✅ Si déjà voté, marquer comme voté localement
+      if (response.message?.includes('déjà voté')) {
+        setVotedSites(prev => new Set([...prev, siteId]));
+      }
+      
+      toast.error(response.message || "❌ Erreur lors du vote");
+    }
+  } catch (error: any) {
+    console.error('❌ Erreur vote:', error);
+    
+    // Gérer les erreurs spécifiques
+    if (error?.status === 429) {
+      toast.error("⏳ Vous avez déjà voté pour ce site. Réessayez plus tard.");
+      setVotedSites(prev => new Set([...prev, siteId]));
+    } else {
       toast.error("❌ Erreur de connexion au serveur");
     }
-  };
+  }
+};
 
   const handleVisitSite = (siteUrl: string, siteName: string) => {
     window.open(siteUrl, '_blank', 'noopener,noreferrer');
@@ -268,7 +385,6 @@ const topThree = filteredSites.slice(0, 3);
     }
   };
 
-  // ✅ Loader pendant le chargement
   if (isLoadingSites) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900 flex items-center justify-center">
@@ -319,6 +435,8 @@ const topThree = filteredSites.slice(0, 3);
         replyText={replyText}
         setReplyText={setReplyText}
         organizeCommentsWithReplies={organizeCommentsWithReplies}
+        replyUsername={replyUsername} // ✅ AJOUTER
+        setReplyUsername={setReplyUsername} 
       />
       
       <FAQSection />
