@@ -21,10 +21,6 @@ export function Header() {
             </div>
           </div>
           <div className="flex items-center gap-4">
-            <Button variant="outline" size="sm" className="border-white/20 text-white hover:bg-white/10">
-              <Star className="w-4 h-4 mr-2" />
-              Favoris
-            </Button>
             <div className="text-sm text-blue-200 hidden md:block">
               Mis à jour en temps réel • Guide 100% indépendant
             </div>

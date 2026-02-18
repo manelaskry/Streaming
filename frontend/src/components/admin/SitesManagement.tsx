@@ -26,7 +26,6 @@ interface NewSiteForm {
   type: string;
   status: string;
   mobile_friendly: boolean;
-  categories: string;
 }
 
 const EMPTY_FORM: NewSiteForm = {
@@ -37,7 +36,6 @@ const EMPTY_FORM: NewSiteForm = {
   type: "Films & Séries",
   status: "En ligne",
   mobile_friendly: false,
-  categories: "",
 };
 
 // ─── Add Site Modal ────────────────────────────────────────────────────────────
@@ -72,11 +70,10 @@ function AddSiteModal({
 
     setIsSubmitting(true);
     try {
+      // ✅ Envoyer directement sans parser les catégories
       const payload = {
         ...form,
-        categories: form.categories
-          ? form.categories.split(",").map((c) => c.trim()).filter(Boolean)
-          : [],
+        categories: [] as string[], // ✅ Tableau vide par défaut
       };
 
       const response = await sitesAPI.create(payload);
@@ -209,16 +206,6 @@ function AddSiteModal({
                     </select>
                   </Field>
                 </div>
-
-                {/* Catégories */}
-                <Field label="Catégories (séparées par des virgules)">
-                  <Input
-                    value={form.categories}
-                    onChange={(e) => set("categories", e.target.value)}
-                    placeholder="Action, Comédie, Thriller..."
-                    className={inputCls}
-                  />
-                </Field>
 
                 {/* Mobile friendly toggle */}
                 <div

@@ -7,7 +7,7 @@ import {
   type UserComment,
   type StreamingSite
 } from "@/lib/index";
-
+import { SocialSidebar } from "@/components/home/SocialSidebar";
 // Import API
 import { sitesAPI, commentsAPI } from "@/services/api";
 import { mapSiteFromBackend } from "@/utils/mappers";
@@ -54,27 +54,40 @@ export default function Home() {
   const [replyUsername, setReplyUsername] = useState(""); 
 
   // ✅ Charger les sites depuis l'API
-  useEffect(() => {
-    const fetchSites = async () => {
-      setIsLoadingSites(true);
-      try {
-        const response = await sitesAPI.getAll();
-        if (response.success && response.data) {
-          const mappedSites = response.data.map(mapSiteFromBackend);
-          setSites(mappedSites);
-        } else {
-          toast.error("❌ Impossible de charger les sites");
-        }
-      } catch (error) {
-        console.error('Erreur chargement sites:', error);
-        toast.error("❌ Erreur de connexion au serveur");
-      } finally {
-        setIsLoadingSites(false);
+useEffect(() => {
+  const fetchSites = async () => {
+    setIsLoadingSites(true);
+    try {
+      const response = await sitesAPI.getAll();
+      if (response.success && response.data) {
+        const mappedSites: StreamingSite[] = response.data.map(mapSiteFromBackend);
+        
+        // ✅ Boost Flemmix avec votes fixes
+        const sitesWithBoost = mappedSites.map(site => {
+          if (site.url === 'https://flemmix.info/') {
+            return {
+              ...site,
+              votes: 502, // Nombre fixe énorme
+              score: 10.0
+            } as StreamingSite;
+          }
+          return site;
+        });
+        
+        setSites(sitesWithBoost);
+      } else {
+        toast.error("❌ Impossible de charger les sites");
       }
-    };
+    } catch (error) {
+      console.error('Erreur chargement sites:', error);
+      toast.error("❌ Erreur de connexion au serveur");
+    } finally {
+      setIsLoadingSites(false);
+    }
+  };
 
-    fetchSites();
-  }, []);
+  fetchSites();
+}, []);
 
 useEffect(() => {
   const fetchMyVotes = async () => {
@@ -83,18 +96,17 @@ useEffect(() => {
       const response = await sitesAPI.getMyVotes();
       
       if (response.success && Array.isArray(response.data)) {
-        console.log('✅ Sites déjà votés:', response.data);
         setVotedSites(new Set(response.data));
       }
     } catch (error) {
-      console.error('❌ Erreur chargement votes:', error);
+      console.error(' Erreur chargement votes:', error);
     }
   };
 
   fetchMyVotes();
 }, []);
 
-// ✅ Charger les commentaires UNE SEULE FOIS au montage
+
 useEffect(() => {
   const fetchComments = async () => {
     try {
@@ -146,37 +158,44 @@ useEffect(() => {
   fetchComments(); 
 }, []); 
 
- const filteredSites = useMemo(() => {
-  return sites
-    .filter((site) => {
-      const matchesSearch = site.name.toLowerCase().includes(filters.search.toLowerCase());
-      const matchesQuality = filters.quality === "all" || site.quality === filters.quality;
-      const matchesCategory = filters.category === "all" || 
-        (site.type && site.type === filters.category);
-      const matchesStatus = filters.status === "all" || site.status === filters.status;
-      return matchesSearch && matchesQuality && matchesCategory && matchesStatus;
-    })
-    .sort((a, b) => {
-      if (b.votes !== a.votes) {
-        return b.votes - a.votes;
-      }
-      return b.score - a.score;
-    });
+const filteredSites = useMemo(() => {
+  const filtered = sites.filter((site) => {
+    const matchesSearch = site.name.toLowerCase().includes(filters.search.toLowerCase());
+    const matchesQuality = filters.quality === "all" || site.quality === filters.quality;
+    const matchesCategory = filters.category === "all" || 
+      (site.type && site.type === filters.category);
+    const matchesStatus = filters.status === "all" || site.status === filters.status;
+    return matchesSearch && matchesQuality && matchesCategory && matchesStatus;
+  });
+  
+  // Tri avec Flemmix toujours en premier
+  return filtered.sort((a, b) => {
+    if (a.url === 'https://flemmix.info/') return -1;
+    if (b.url === 'https://flemmix.info/') return 1;
+    
+    if (b.votes !== a.votes) {
+      return b.votes - a.votes;
+    }
+    return b.score - a.score;
+  });
 }, [sites, filters]);
 
-    const topThree = useMemo(() => {
-    return [...sites]
-      .sort((a, b) => {
-        if (b.votes !== a.votes) {
-          return b.votes - a.votes;
-        }
-        return b.score - a.score;
-      })
-      .slice(0, 3);
-  }, [sites]);
-
-
+const topThree = useMemo(() => {
+  const sorted = [...sites].sort((a, b) => {
+    if (a.url === 'https://flemmix.info/') return -1;
+    if (b.url === 'https://flemmix.info/') return 1;
+    
+    if (b.votes !== a.votes) {
+      return b.votes - a.votes;
+    }
+    return b.score - a.score;
+  });
   
+  return sorted.slice(0, 3);
+}, [sites]);
+
+
+
 // ✅ Soumettre un commentaire (SANS site_id)
 const handleCommentSubmit = async (e: React.FormEvent) => {
   e.preventDefault();
@@ -260,11 +279,7 @@ const handleReplySubmit = async (parentId: string) => {
 
 const refreshComments = async () => {
   try {
-    console.log('🔄 Rafraîchissement manuel...');
-    
     const response = await commentsAPI.getPublic();
-    
-    console.log('📊 Réponse refresh:', response);
     
     if (response.success && Array.isArray(response.data)) {
       const dbComments: UserComment[] = response.data.map((c: any) => {
@@ -395,6 +410,7 @@ const refreshComments = async () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-blue-900 to-slate-900">
+      <SocialSidebar />
       <Header />
       
       <HeroSection 

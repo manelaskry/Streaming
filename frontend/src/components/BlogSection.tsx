@@ -161,10 +161,6 @@ export default function BlogSection() {
                       ))}
                     </div>
                     
-                    <Button variant="ghost" className="text-blue-300 hover:text-white hover:bg-blue-500/20 p-0">
-                      Lire l'article
-                      <ArrowRight className="w-4 h-4 ml-2 group-hover:translate-x-1 transition-transform" />
-                    </Button>
                   </CardContent>
                 </Card>
               </motion.div>
@@ -211,11 +207,7 @@ export default function BlogSection() {
                         {post.views.toLocaleString()}
                       </div>
                     </div>
-                    
-                    <Button variant="ghost" size="sm" className="text-blue-300 hover:text-white hover:bg-blue-500/20 p-0">
-                      Lire plus
-                      <ArrowRight className="w-3 h-3 ml-1 group-hover:translate-x-1 transition-transform" />
-                    </Button>
+
                   </CardContent>
                 </Card>
               </motion.div>
@@ -237,10 +229,7 @@ export default function BlogSection() {
             <p className="text-blue-200 mb-6">
               Nouveaux sites, mises à jour, guides exclusifs : ne ratez rien de l'actualité streaming !
             </p>
-            <Button className="bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700">
-              Voir Tous les Articles
-              <ArrowRight className="w-4 h-4 ml-2" />
-            </Button>
+
           </div>
         </motion.div>
       </div>

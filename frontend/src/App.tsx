@@ -49,6 +49,9 @@ export default function App() {
                 path={ROUTE_PATHS.HOME} 
                 element={<Home />} 
               />
+              <Route
+               path="/home"
+              element={<Home />} />
               <Route 
                 path="/admin" 
                 element={<Admin />} 

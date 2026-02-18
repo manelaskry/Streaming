@@ -5,7 +5,8 @@ import {
   createSite,
   updateSite,
   deleteSite,
-  voteSite
+  voteSite,
+  getMyVotes
 } from '../controllers/sitesController';
 import { authMiddleware } from '../middlewares/authMiddleware';
 
@@ -13,6 +14,7 @@ const router = express.Router();
 
 // Routes publiques
 router.get('/', getAllSites);
+router.get('/my-votes', getMyVotes); 
 router.get('/:id', getSiteById);
 router.post('/:id/vote', voteSite);
 

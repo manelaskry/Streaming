@@ -56,17 +56,28 @@ export function RankingTable({
                   
                   return (
                     <motion.tr 
-                      key={site.id} 
-                      className={`transition-all duration-300 ${
-                        isFirstRank
-                          ? "bg-gradient-to-r from-red-500/20 via-red-500/10 to-transparent hover:from-red-500/30 hover:via-red-500/20 border-l-4 border-red-400 shadow-lg shadow-red-500/10" 
-                          : "hover:bg-white/5"
-                      }`}
-                      initial={{ opacity: 0, x: -20 }}
-                      whileInView={{ opacity: 1, x: 0 }}
-                      viewport={{ once: true }}
-                      transition={{ delay: index * 0.05 }}
-                    >
+                        key={site.id} 
+                        className={`transition-all duration-300 ${
+                          isFirstRank
+                            ? "bg-gradient-to-r from-amber-500/20 via-yellow-500/20 to-amber-500/20 hover:from-amber-500/30 hover:via-yellow-500/30 hover:to-amber-500/30 border-l-4 border-amber-400 shadow-lg shadow-amber-500/20 animate-pulse-slow" 
+                            : "hover:bg-white/5"
+                        }`}
+                        initial={{ opacity: 0, x: -20 }}
+                        whileInView={{ opacity: 1, x: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ delay: index * 0.05 }}
+                        animate={isFirstRank ? {
+                          boxShadow: [
+                            "0 0 20px rgba(251, 191, 36, 0.3)",
+                            "0 0 40px rgba(251, 191, 36, 0.5)",
+                            "0 0 20px rgba(251, 191, 36, 0.3)",
+                          ]
+                        } : {}}
+                        // @ts-ignore
+                        style={{
+                          transition: isFirstRank ? "all 0.3s ease" : undefined
+                        }}
+                      >
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
                           {isFirstRank && (
@@ -133,9 +144,9 @@ export function RankingTable({
                         </span>
                       </td>
                       <td className="px-6 py-4">
-                        <span className="text-sm text-blue-200">
-                          {site.categories.join(" + ")}
-                        </span>
+                        <Badge variant="outline" className="border-purple-400 text-purple-300">
+                          {site.type}
+                        </Badge>
                       </td>
                       <td className="px-6 py-4">
                         <div className="flex gap-2">

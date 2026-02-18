@@ -26,6 +26,8 @@ interface CommentsSectionProps {
   replyText: string;
   setReplyText: (text: string) => void;
   organizeCommentsWithReplies: (comments: UserComment[]) => UserComment[];
+  replyUsername: string; // ✅ AJOUTER
+  setReplyUsername: (username: string) => void;
 }
 
 export function CommentsSection({
@@ -40,8 +42,22 @@ export function CommentsSection({
   replyText,
   setReplyText,
   organizeCommentsWithReplies,
+  replyUsername,
+  setReplyUsername,
 }: CommentsSectionProps) {
 
+ const [expandedComments, setExpandedComments] = useState<Set<string>>(new Set());
+ const toggleReplies = (commentId: string) => {
+    setExpandedComments(prev => {
+      const newSet = new Set(prev);
+      if (newSet.has(commentId)) {
+        newSet.delete(commentId);
+      } else {
+        newSet.add(commentId);
+      }
+      return newSet;
+    });
+  };
 
   return (
     <section id="comments-section" className="py-16 bg-black/20">
@@ -159,7 +175,7 @@ export function CommentsSection({
             <div className="max-h-[1000px] overflow-y-auto pr-2 custom-scrollbar">
               <AnimatePresence>
                 <div className="space-y-6">
-                  {organizeCommentsWithReplies(comments).map((comment, index) => (
+                  {comments.map((comment, index) => (
                     <motion.div
                       key={comment.id}
                       initial={{ opacity: 0, y: 20 }}
@@ -217,39 +233,56 @@ export function CommentsSection({
                               exit={{ opacity: 0, height: 0 }}
                               className="mt-4 p-4 bg-white/5 rounded-lg border border-white/10"
                             >
-                              <div className="flex gap-3">
-                                <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-                                  V
+                              <div className="space-y-3">
+                                {/* ✅ AJOUTER le champ nom */}
+                                <div>
+                                  <label className="block text-sm font-medium text-blue-200 mb-2">
+                                    Votre nom *
+                                  </label>
+                                  <Input
+                                    value={replyUsername}
+                                    onChange={(e) => setReplyUsername(e.target.value)}
+                                    placeholder="Votre nom"
+                                    className="bg-white/10 border-white/20 text-white placeholder:text-blue-300"
+                                  />
                                 </div>
-                                <div className="flex-1">
+
+                                {/* Champ texte de la réponse */}
+                                <div>
+                                  <label className="block text-sm font-medium text-blue-200 mb-2">
+                                    Votre réponse *
+                                  </label>
                                   <Textarea
                                     value={replyText}
                                     onChange={(e) => setReplyText(e.target.value)}
                                     placeholder="Écrivez votre réponse..."
                                     rows={3}
-                                    className="bg-white/10 border-white/20 text-white placeholder:text-blue-300 mb-3"
+                                    className="bg-white/10 border-white/20 text-white placeholder:text-blue-300"
                                   />
-                                  <div className="flex gap-2">
-                                    <Button
-                                      size="sm"
-                                      onClick={() => onReplySubmit(comment.id)}
-                                      disabled={isSubmitting || !replyText.trim()}
-                                      className="bg-gradient-to-r from-green-500 to-blue-600 hover:from-green-600 hover:to-blue-700"
-                                    >
-                                      {isSubmitting ? "Envoi..." : "Répondre"}
-                                    </Button>
-                                    <Button
-                                      variant="ghost"
-                                      size="sm"
-                                      onClick={() => {
-                                        setReplyingTo(null);
-                                        setReplyText("");
-                                      }}
-                                      className="text-blue-300 hover:text-white"
-                                    >
-                                      Annuler
-                                    </Button>
-                                  </div>
+                                </div>
+
+                                {/* Boutons */}
+                                <div className="flex gap-2">
+                                  <Button
+                                    size="sm"
+                                    onClick={() => onReplySubmit(comment.id)}
+                                    disabled={isSubmitting || !replyText.trim() || !replyUsername.trim()}
+                                    className="bg-gradient-to-r from-green-500 to-blue-600 hover:from-green-600 hover:to-blue-700"
+                                  >
+                                    {isSubmitting ? "Envoi..." : "Répondre"}
+                                  </Button>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setReplyingTo(null);
+                                      setReplyText("");
+                                      setReplyUsername(""); // ✅ Réinitialiser le nom
+                                    }}
+                                    className="text-blue-300 hover:text-white"
+                                  >
+                                    Annuler
+                                  </Button>
                                 </div>
                               </div>
                             </motion.div>
@@ -257,33 +290,64 @@ export function CommentsSection({
 
                           {/* Affichage des réponses */}
                           {comment.replies && comment.replies.length > 0 && (
-                            <div className="mt-4 space-y-3">
-                              {comment.replies.map((reply) => (
-                                <motion.div
-                                  key={reply.id}
-                                  initial={{ opacity: 0, x: 20 }}
-                                  animate={{ opacity: 1, x: 0 }}
-                                  className="ml-8 p-4 bg-white/5 rounded-lg border-l-2 border-blue-400/50"
-                                >
-                                  <div className="flex items-start gap-3">
-                                    <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
-                                      {reply.username.charAt(0).toUpperCase()}
-                                    </div>
-                                    <div className="flex-1">
-                                      <div className="flex items-center gap-2 mb-2">
-                                        <span className="font-medium text-white text-sm">{reply.username}</span>
-                                        {reply.verified && (
-                                          <CheckCircle className="w-3 h-3 text-green-400" />
-                                        )}
-                                        <span className="text-xs text-blue-400">{formatDate(reply.date)}</span>
+                          <div className="mt-4">
+                            {/* Bouton pour afficher/masquer */}
+                            <button
+                              onClick={() => toggleReplies(comment.id)}
+                              className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-300 hover:text-blue-200 transition-all mb-3"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                              <span className="text-sm font-medium">
+                                {expandedComments.has(comment.id) 
+                                  ? "Masquer les réponses"
+                                  : `Voir ${comment.replies.length} réponse${comment.replies.length > 1 ? 's' : ''}`
+                                }
+                              </span>
+                              {expandedComments.has(comment.id) ? (
+                                <ChevronUp className="w-4 h-4" />
+                              ) : (
+                                <ChevronDown className="w-4 h-4" />
+                              )}
+                            </button>
+
+                            {/* Afficher les réponses */}
+                            {expandedComments.has(comment.id) && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                transition={{ duration: 0.3 }}
+                                className="space-y-3"
+                              >
+                                {comment.replies.map((reply, idx) => (
+                                  <motion.div
+                                    key={reply.id}
+                                    initial={{ opacity: 0, x: 20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: idx * 0.05 }}
+                                    className="ml-8 p-4 bg-white/5 rounded-lg border-l-2 border-blue-400/50"
+                                  >
+                                    <div className="flex items-start gap-3">
+                                      <div className="w-8 h-8 bg-gradient-to-br from-green-500 to-blue-600 rounded-full flex items-center justify-center text-white font-bold text-sm">
+                                        {reply.username.charAt(0).toUpperCase()}
                                       </div>
-                                      <p className="text-blue-100 text-sm leading-relaxed">{reply.comment}</p>
+                                      <div className="flex-1">
+                                        <div className="flex items-center gap-2 mb-2">
+                                          <span className="font-medium text-white text-sm">{reply.username}</span>
+                                          {reply.verified && (
+                                            <CheckCircle className="w-3 h-3 text-green-400" />
+                                          )}
+                                          <span className="text-xs text-blue-400">{formatDate(reply.date)}</span>
+                                        </div>
+                                        <p className="text-blue-100 text-sm leading-relaxed">{reply.comment}</p>
+                                      </div>
                                     </div>
-                                  </div>
-                                </motion.div>
-                              ))}
-                            </div>
-                          )}
+                                  </motion.div>
+                                ))}
+                              </motion.div>
+                            )}
+                          </div>
+                        )}
                         </CardContent>
                       </Card>
                     </motion.div>

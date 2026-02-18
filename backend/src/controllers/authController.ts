@@ -47,18 +47,15 @@ export const login = async (req: Request, res: Response) => {
 
     // Cookie
     res.cookie('admin-token', token, {
-      httpOnly: true,
-      secure: false,
-      sameSite: 'lax' as const,
-      maxAge: 30 * 24 * 60 * 60 * 1000,
-      path: '/'
-    });
-
-    // ❌ COMMENTEZ CETTE LIGNE (temporairement)
-    // await query(
-    //   'UPDATE admins SET last_login = CURRENT_TIMESTAMP WHERE id = $1',
-    //   [admin.id]
-    // );
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+    domain: process.env.NODE_ENV === 'production'
+      ? '.meilleursitestreaming.com'
+      : undefined,
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    path: '/'
+  });
 
     res.status(200).json({
       success: true,
@@ -110,10 +107,14 @@ export const verifyToken = async (req: Request, res: Response) => {
 
 export const logout = async (req: Request, res: Response) => {
   res.clearCookie('admin-token', {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/'
-  });
+  httpOnly: true,
+  secure: process.env.NODE_ENV === 'production',
+  sameSite: process.env.NODE_ENV === 'production' ? 'none' : 'lax',
+  domain: process.env.NODE_ENV === 'production'
+    ? '.meilleursitestreaming.com'
+    : undefined,
+  path: '/'
+});
 
   res.status(200).json({
     success: true,

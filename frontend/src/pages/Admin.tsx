@@ -15,6 +15,7 @@ import { SitesManagement } from "@/components/admin/SitesManagement";
 import { CommentsManagement } from "@/components/admin/CommentsManagment";
 import { AdminStats } from "@/components/admin/AdminStats";
 import { SiteEditModal } from "@/components/admin/SiteEditModal";
+import { useNavigate } from "react-router-dom";
 
 export default function AdminPanel() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -126,7 +127,7 @@ export default function AdminPanel() {
       toast.error("❌ Erreur de connexion au serveur");
     }
   };
-
+  const navigate = useNavigate();
   // ── Logout ──
   const handleLogout = async () => {
     try {
@@ -140,26 +141,27 @@ export default function AdminPanel() {
       setComments([]);
       setLoginForm({ username: "", password: "" });
       toast.info("👋 Déconnexion réussie");
+      navigate('/home');
     }
   };
 
   // ✅ NOUVEAU : Approuver un commentaire
-  const handleApproveComment = async (commentId: string) => {
-    try {
-      const response = await commentsAPI.approve(commentId);
-      if (response.success) {
-        setComments(comments.map(c => 
-          c.id === commentId ? { ...c, verified: true } : c
-        ));
-        toast.success("✅ Commentaire approuvé");
-      } else {
-        toast.error("❌ Erreur lors de l'approbation");
-      }
-    } catch (error) {
-      console.error('Erreur approbation:', error);
-      toast.error("❌ Erreur de connexion au serveur");
+// ✅ Approuver un commentaire
+const handleApproveComment = async (commentId: string) => {
+  try {
+    const response = await commentsAPI.approve(commentId);
+    if (response.success) {
+      // ✅ RECHARGER LES COMMENTAIRES après approbation
+      await fetchComments();
+      toast.success("✅ Commentaire approuvé et maintenant visible sur le site");
+    } else {
+      toast.error("❌ Erreur lors de l'approbation");
     }
-  };
+  } catch (error) {
+    console.error('Erreur approbation:', error);
+    toast.error("❌ Erreur de connexion au serveur");
+  }
+};
 
   // ✅ NOUVEAU : Supprimer un commentaire
   const handleDeleteComment = async (commentId: string) => {
@@ -280,7 +282,7 @@ export default function AdminPanel() {
           </TabsContent>
 
           <TabsContent value="stats">
-            <AdminStats sites={sites} />
+            <AdminStats sites={sites} comments={comments}/>
           </TabsContent>
         </Tabs>
       </div>

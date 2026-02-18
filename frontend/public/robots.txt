@@ -1,0 +1,68 @@
+# Robots.txt pour meilleursitestreaming.com
+# Mis à jour : 2026-02-18
+
+# === RÈGLES GÉNÉRALES ===
+User-agent: *
+Allow: /
+
+# Bloquer l'admin
+Disallow: /admin
+
+# === GOOGLEBOTS (Priorité) ===
+User-agent: Googlebot
+Allow: /
+Disallow: /admin
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Googlebot-Mobile
+Allow: /
+
+# === AUTRES BONS BOTS ===
+User-agent: Bingbot
+Allow: /
+Disallow: /admin
+
+User-agent: Slurp
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+# === BLOQUER LES SCRAPERS MALVEILLANTS ===
+User-agent: HTTrack
+Disallow: /
+
+User-agent: wget
+Disallow: /
+
+User-agent: WebCopier
+Disallow: /
+
+User-agent: WebZIP
+Disallow: /
+
+User-agent: larbin
+Disallow: /
+
+User-agent: psbot
+Disallow: /
+
+User-agent: Python-urllib
+Disallow: /
+
+User-agent: MJ12bot
+Disallow: /
+
+User-agent: AhrefsBot
+Disallow: /
+
+User-agent: SemrushBot
+Disallow: /
+
+User-agent: DotBot
+Disallow: /
+
+# === SITEMAP ===
+Sitemap: https://meilleursitestreaming.com/sitemap.xml

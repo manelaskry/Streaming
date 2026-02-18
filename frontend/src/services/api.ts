@@ -1,7 +1,7 @@
-// src/services/api.ts
 
-// ✅ CHANGER CETTE LIGNE
-const API_URL = '/api';  // ← Au lieu de 'http://localhost:5000/api'
+const API_URL = import.meta.env.PROD 
+  ? 'https://api.meilleursitestreaming.com'
+  : '/api';
 
 // ─── Interfaces ───────────────────────────────────────────────────────────────
 
@@ -38,12 +38,31 @@ const fetchAPI = async (
     },
   });
 
-  // Gérer les erreurs HTTP
+  
   if (!response.ok) {
-    if (response.status === 401) {
-      return { success: false, message: 'Non authentifié' };
+    // Récupérer le message d'erreur du backend
+    const errorData = await response.json().catch(() => ({ 
+      success: false, 
+      message: 'Erreur serveur' 
+    }));
+
+    // ✅ Pour 429 (déjà voté), retourner sans throw
+    if (response.status === 429) {
+      return {
+        success: false,
+        message: errorData.message || 'Vous avez déjà voté pour ce site.'
+      };
     }
-    const errorData = await response.json().catch(() => ({ message: 'Erreur serveur' }));
+
+    // ✅ Pour 401 (non authentifié)
+    if (response.status === 401) {
+      return { 
+        success: false, 
+        message: 'Non authentifié' 
+      };
+    }
+
+    // ✅ Autres erreurs
     throw new Error(errorData.message || `HTTP ${response.status}`);
   }
 
@@ -114,6 +133,7 @@ export const sitesAPI = {
     return fetchAPI(`/sites${query}`);
   },
 
+  getMyVotes: () => fetchAPI('/sites/my-votes'),
   getById: (id: string) =>
     fetchAPI(`/sites/${id}`),
 

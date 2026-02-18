@@ -221,12 +221,65 @@ export const deleteSite = async (req: Request, res: Response) => {
   }
 };
 
-// POST /api/sites/:id/vote - Voter pour un site
 export const voteSite = async (req: Request, res: Response) => {
   try {
     const { id } = req.params;
 
-    // Incrémenter le nombre de votes
+    // ✅ IP uniquement
+    const userIP = (
+      req.ip || 
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      'unknown'
+    ).replace('::ffff:', '');
+
+    const userAgent = req.headers['user-agent'] || 'unknown';
+
+    console.log('🗳️ Tentative de vote:', { 
+      siteId: id, 
+      ip: userIP
+    });
+
+    // ✅ Vérifier UNIQUEMENT par IP
+    const voteCheck = await query(
+      `SELECT id, voted_at FROM votes 
+       WHERE site_id = $1 
+       AND ip_address = $2 
+       LIMIT 1`,
+      [id, userIP]
+    );
+
+    if (voteCheck.rows.length > 0) {
+      const voteDate = new Date(voteCheck.rows[0].voted_at).toLocaleDateString('fr-FR');
+
+      console.log('⚠️ Vote bloqué - cette IP a déjà voté:', { 
+        ip: userIP, 
+        voteDate 
+      });
+
+      return res.status(429).json({
+        success: false,
+        message: `Vous avez déjà voté pour ce site.`
+      });
+    }
+
+    const siteExists = await query(
+      'SELECT id, name FROM streaming_sites WHERE id = $1',
+      [id]
+    );
+
+    if (siteExists.rows.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Site non trouvé'
+      });
+    }
+
+    await query(
+      'INSERT INTO votes (site_id, ip_address, user_agent) VALUES ($1, $2, $3)',
+      [id, userIP, userAgent]
+    );
+
     const result = await query(
       `UPDATE streaming_sites 
        SET votes = votes + 1, 
@@ -237,34 +290,65 @@ export const voteSite = async (req: Request, res: Response) => {
       [id]
     );
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'Site non trouvé'
-      });
-    }
-
-    // Recalculer les rangs
     await query(`
       UPDATE streaming_sites 
       SET rank = subquery.new_rank 
       FROM (
-        SELECT id, ROW_NUMBER() OVER (ORDER BY score DESC, votes DESC) as new_rank 
+        SELECT id, ROW_NUMBER() OVER (ORDER BY votes DESC, score DESC) as new_rank 
         FROM streaming_sites
       ) AS subquery 
       WHERE streaming_sites.id = subquery.id
     `);
 
+    console.log('✅ Vote enregistré:', { 
+      siteId: id, 
+      siteName: siteExists.rows[0].name,
+      ip: userIP,
+      newVotes: result.rows[0].votes 
+    });
+
     res.status(200).json({
       success: true,
-      message: 'Vote enregistré',
+      message: 'Vote enregistré avec succès !',
       data: result.rows[0]
     });
   } catch (error) {
-    console.error('Erreur voteSite:', error);
+    console.error('❌ Erreur voteSite:', error);
     res.status(500).json({
       success: false,
       message: 'Erreur lors du vote'
+    });
+  }
+};
+
+export const getMyVotes = async (req: Request, res: Response) => {
+  try {
+    const userIP = (
+      req.ip || 
+      (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+      req.socket.remoteAddress ||
+      'unknown'
+    ).replace('::ffff:', '');
+
+    console.log('📊 Récupération des votes pour IP:', userIP);
+
+    // ✅ Par IP uniquement
+    const result = await query(
+      'SELECT site_id FROM votes WHERE ip_address = $1',
+      [userIP]
+    );
+
+    const votedSiteIds = result.rows.map(row => row.site_id.toString());
+
+    res.status(200).json({
+      success: true,
+      data: votedSiteIds
+    });
+  } catch (error) {
+    console.error('❌ Erreur getMyVotes:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Erreur lors de la récupération des votes'
     });
   }
 };

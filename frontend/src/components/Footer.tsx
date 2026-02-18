@@ -22,9 +22,7 @@ export function Footer() {
             © 2026 StreamGuide – Guide de classement des sites de streaming gratuit. Contenu purement informatif.
           </p>
           <div className="flex justify-center gap-8 mt-6">
-            <a href="#" className="text-blue-300 hover:text-white transition-colors">Besoin d'aide ?</a>
-            <a href="#" className="text-blue-300 hover:text-white transition-colors">Sécurité</a>
-            <a href="#" className="text-blue-300 hover:text-white transition-colors">Contact</a>
+            
             <a href="/admin" className="text-blue-300 hover:text-white transition-colors text-xs opacity-50 hover:opacity-100">🔒 Admin</a>
           </div>
         </div>

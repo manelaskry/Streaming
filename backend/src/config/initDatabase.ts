@@ -8,7 +8,6 @@ async function initDatabase() {
   const client = await pool.connect();
   
   try {
-    console.log('🚀 Initialisation de la base de données...');
     
     // Table admins
     await client.query(`
@@ -21,7 +20,6 @@ async function initDatabase() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
-    console.log('✅ Table admins créée');
 
     // Table streaming_sites
     await client.query(`
@@ -43,9 +41,7 @@ async function initDatabase() {
         updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
-    console.log('✅ Table streaming_sites créée');
 
-    // Table comments (SANS site_id)
     await client.query(`
       CREATE TABLE IF NOT EXISTS comments (
         id SERIAL PRIMARY KEY,
@@ -58,18 +54,25 @@ async function initDatabase() {
         created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
       );
     `);
-    console.log('✅ Table comments créée');
 
-    // Index (✅ SANS idx_comments_site_id)
+    await client.query(`
+      CREATE TABLE IF NOT EXISTS votes (
+        id SERIAL PRIMARY KEY,
+        site_id INTEGER NOT NULL REFERENCES streaming_sites(id) ON DELETE CASCADE,
+        ip_address VARCHAR(45) NOT NULL,
+        user_agent TEXT,
+        voted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+      );
+    `);
+
     await client.query(`
       CREATE INDEX IF NOT EXISTS idx_sites_rank ON streaming_sites(rank);
       CREATE INDEX IF NOT EXISTS idx_sites_status ON streaming_sites(status);
       CREATE INDEX IF NOT EXISTS idx_comments_parent_id ON comments(parent_id);
       CREATE INDEX IF NOT EXISTS idx_comments_verified ON comments(verified);
+      CREATE INDEX IF NOT EXISTS idx_votes_site_ip_date ON votes(site_id, ip_address, DATE(voted_at));
     `);
-    console.log('✅ Index créés');
-
-    // Créer admin par défaut
+  
     const adminExists = await client.query(
       'SELECT id FROM admins WHERE username = $1',
       [process.env.ADMIN_USERNAME || 'admin']
@@ -89,14 +92,14 @@ async function initDatabase() {
           hashedPassword
         ]
       );
-      console.log('✅ Admin par défaut créé');
+      console.log(' Admin par défaut créé');
     } else {
-      console.log('ℹ️  Admin existe déjà');
+      console.log('  Admin existe déjà');
     }
 
-    console.log('🎉 Base de données initialisée avec succès!');
+   
   } catch (error) {
-    console.error('❌ Erreur:', error);
+    console.error(' Erreur:', error);
     throw error;
   } finally {
     client.release();
@@ -105,7 +108,6 @@ async function initDatabase() {
 
 initDatabase()
   .then(() => {
-    console.log('✅ Script terminé');
     process.exit(0);
   })
   .catch((error) => {

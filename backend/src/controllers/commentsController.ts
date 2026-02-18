@@ -11,11 +11,13 @@ export const getAllComments = async (req: Request, res: Response) => {
       ORDER BY created_at DESC
     `);
 
-    // Récupérer les réponses pour chaque commentaire
+    // ✅ Récupérer TOUTES les réponses (vérifiées ET non vérifiées)
     const commentsWithReplies = await Promise.all(
       result.rows.map(async (comment) => {
         const replies = await query(
-          `SELECT * FROM comments WHERE parent_id = $1 ORDER BY created_at ASC`,
+          `SELECT * FROM comments 
+           WHERE parent_id = $1 
+           ORDER BY created_at ASC`, // ✅ ENLEVER le filtre "verified = true"
           [comment.id]
         );
         return { ...comment, replies: replies.rows };
@@ -36,6 +38,7 @@ export const getAllComments = async (req: Request, res: Response) => {
 };
 
 // GET /api/comments/public - Récupérer les commentaires publics vérifiés
+// GET /api/comments/public - Récupérer les commentaires publics vérifiés
 export const getPublicComments = async (req: Request, res: Response) => {
   try {
     const result = await query(`
@@ -45,13 +48,16 @@ export const getPublicComments = async (req: Request, res: Response) => {
       LIMIT 20
     `);
 
-    // Récupérer les réponses
+    // ✅ Récupérer SEULEMENT les réponses vérifiées
     const commentsWithReplies = await Promise.all(
       result.rows.map(async (comment) => {
         const replies = await query(
-          `SELECT * FROM comments WHERE parent_id = $1 AND verified = true ORDER BY created_at ASC`,
+          `SELECT * FROM comments 
+           WHERE parent_id = $1 AND verified = true 
+           ORDER BY created_at ASC`,
           [comment.id]
         );
+        
         return { ...comment, replies: replies.rows };
       })
     );

@@ -17,12 +17,6 @@ export const authMiddleware = (
   next: NextFunction
 ) => {
   try {
-    // ✅ LOGS DE DEBUG
-    console.log('─────────────────────────────────────────');
-    console.log('🔍 authMiddleware appelé pour:', req.method, req.path);
-    console.log('🔍 Cookies reçus:', req.cookies);
-    console.log('🔍 Header Authorization:', req.headers.authorization);
-    console.log('─────────────────────────────────────────');
 
     let token = req.cookies['admin-token'];
 
@@ -34,7 +28,6 @@ export const authMiddleware = (
     }
 
     if (!token) {
-      console.log('❌ Token manquant');
       return res.status(401).json({
         success: false,
         message: 'Non authentifié - Token manquant'

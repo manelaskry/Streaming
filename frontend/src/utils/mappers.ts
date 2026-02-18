@@ -11,6 +11,8 @@ export function mapSiteFromBackend(backendSite: any): StreamingSite {
     rank: backendSite.rank || 0,
     score: backendSite.score || 0,
     quality: backendSite.quality || 'HD',
+    updateFrequency: backendSite.update_frequency || 'Quotidien', // ✅ AJOUTER
+    type: backendSite.type || 'Films & Séries', // ✅ AJOUTER
     categories: Array.isArray(backendSite.categories) ? backendSite.categories : [],
     status: backendSite.status || 'En ligne',
     mobileFriendly: backendSite.mobile_friendly ?? false,
